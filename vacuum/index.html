@@ -84,6 +84,10 @@ h1{font:700 35px/1.1 "PT Sans Caption","PT Sans",sans-serif;margin:10px 0 9px;le
 .basket input[type=text],.basket textarea{width:100%;border:1px solid #454851;border-radius:7px;padding:11px 12px;background:none;color:#fff;font-size:15px;margin-bottom:9px}
 .basket textarea{min-height:64px;resize:vertical}
 .basket ::placeholder{color:#8e9097}
+.file{display:block;border:1px dashed #5a5d66;border-radius:7px;padding:10px 12px;font-size:14.5px;color:#c9cbd0;margin-bottom:9px;cursor:pointer}
+.file:hover{border-color:#fff;color:#fff}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within{outline:3px solid color-mix(in srgb,var(--a) 55%,#fff);outline-offset:2px}
 .send{width:100%;border:0;background:var(--a);color:#fff;border-radius:7px;padding:13px;text-align:center;font-weight:700;font-size:16.5px}
 .send[disabled]{opacity:.45;cursor:not-allowed}
 .fine{font-size:13px;color:#c9cbd0;margin-top:11px;line-height:1.35}
@@ -145,6 +149,7 @@ dialog::backdrop{background:#17191dcc}
       <div class="note" id="ship"></div>
       <label><span hidden>Телефон или Telegram</span><input type="text" id="contact" placeholder="Телефон или Telegram" autocomplete="tel"></label>
       <label><span hidden>Комментарий</span><textarea id="comment" placeholder="Комментарий: адрес объекта, сроки, вопросы"></textarea></label>
+      <label class="file" id="filewrap" hidden><input type="file" id="file"><span id="filelabel"></span></label>
       <div class="err" id="err" hidden></div>
       <button class="send" id="send" type="button">Отправить менеджеру</button>
       <div class="fine">Оплаты на сайте нет. Менеджер получит этот список, подтвердит цену и срок и пришлёт счёт.</div>
@@ -179,6 +184,7 @@ const priceOf = (r, sel) => {
   let p = r.price || 0;
   r.groups.forEach((g, i) => { const o = g.opts[sel[i]]; if (o.p != null) p = o.p; });
   r.groups.forEach((g, i) => { const o = g.opts[sel[i]]; if (o.d) p += o.d; });
+  r.groups.forEach((g, i) => { const o = g.opts[sel[i]]; if (o.k) p = Math.round(p * o.k / 10) * 10; });
   return p;
 };
 const sig = (rid, sel) => rid + '|' + sel.join('.');
@@ -207,6 +213,7 @@ function renderStatic() {
     </article>`).join('');
   if (D.colors) $('extra').innerHTML = `<div class="opt"><span>${esc(D.colors.label)}</span><div class="sw" role="group" aria-label="${esc(D.colors.label)}">${D.colors.opts.map((c, i) => `<button type="button" data-c="${i}"><i style="background:${c[1]}"></i>${esc(c[0])}</button>`).join('')}</div></div>`;
   $('contact').value = st.contact; $('comment').value = st.comment;
+  if (D.attach) { $('filewrap').hidden = false; $('filelabel').textContent = D.attach; }
 }
 
 function updateRow(rid) {
@@ -250,6 +257,7 @@ function requestText() {
   const out = [`Заявка с сайта ${D.brand}`, ''].concat(lines, ['', `Ориентировочно: ${money(total)} ₽`]);
   if (D.colors) out.push(`${D.colors.label}: ${D.colors.opts[st.color][0]}`);
   out.push(`Контакт: ${st.contact.trim()}`);
+  if (fileName) out.push(`Приложен файл: ${fileName}`);
   if (st.comment.trim()) out.push(`Комментарий: ${st.comment.trim()}`);
   return out.join('\n').replace(/ /g, ' ');
 }
@@ -280,6 +288,8 @@ document.addEventListener('change', e => {
   const rowEl = e.target.closest('.row');
   if (rowEl && e.target.matches('input[type=number]')) { const r = rows[rowEl.dataset.rid]; let v = Math.round(+e.target.value || 0); v = Math.max(r.min, Math.min(v, 9999999)); st.qty[r.id] = v; e.target.value = v; updateRow(r.id); save(); }
 });
+let fileName = '';
+$('file').addEventListener('change', e => { const f = e.target.files[0]; fileName = f ? f.name : ''; $('filelabel').textContent = f ? 'Файл: ' + f.name : D.attach; });
 $('contact').addEventListener('input', e => { st.contact = e.target.value; $('err').hidden = true; save(); });
 $('comment').addEventListener('input', e => { st.comment = e.target.value; save(); });
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
